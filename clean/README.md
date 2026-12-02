@@ -1,0 +1,58 @@
+# Reproduction d'Onita (2023) — étape 1 : hasard contre incertitude
+
+Projet de Méthodologie de la recherche, M2 Informatique et Big Data, Université Paris 8
+(Bademba SANGARE, Yohann BOGAERT — 2026-2027).
+
+Ce dossier contient les scripts propres pour reproduire les **deux premières étapes**
+du protocole d'Onita (2023), en sac de mots :
+
+1. comparer des classifieurs (ses tableaux 1 à 3) ;
+2. comparer deux règles de sélection en apprentissage actif, **hasard** et **incertitude** (sa figure 1).
+
+Le critère AT, le transfert entre domaines et Sentence-BERT viendront ensuite.
+
+## Installation
+
+```bash
+pip install -r requirements.txt
+```
+
+## Lancer, dans l'ordre (depuis ce dossier `clean/`)
+
+| Script | Ce qu'il fait | Durée* |
+|---|---|---|
+| `python src/01_telecharger_donnees.py` | Télécharge SMS Spam, IMDB et Amazon et crée `data/<jeu>.csv` (colonnes `text`, `label`) | < 1 min |
+| `python src/02_comparer_classifieurs.py` | Tableau des classifieurs : 50 exemples contre tout le jeu, comparé aux chiffres d'Onita | ~20 s |
+| `python src/03_apprentissage_actif.py` | Courbes hasard contre incertitude (régression logistique, 300 ajouts), aire sous la courbe et test de Wilcoxon | ~3 min |
+| `python src/03_apprentissage_actif.py --modele random_forest --budget 50` | Même chose avec le protocole exact d'Onita (random forest, 50 ajouts) | ~1 min |
+
+\* sur un portable à 10 cœurs. Option `--figures-seulement` : redessine les figures sans recalculer.
+
+## Choix méthodologiques (ce qu'on corrige par rapport à l'article)
+
+- **Mêmes découpages pour toutes les règles** : 10 découpages figés par une graine
+  (test 20 %, 50 exemples initiaux, réservoir = le reste). Les deux règles partent donc
+  exactement du même point, contrairement aux courbes d'Onita.
+- **Annotation simulée** : les étiquettes du réservoir sont cachées et « révélées »
+  quand la règle choisit un exemple.
+- **Découpages stratifiés** : le jeu initial contient toujours les deux classes
+  (indispensable pour SMS Spam, 13 % de spams).
+- **Dispersion affichée** : moyenne ± écart-type sur les 10 découpages.
+- **Test statistique** : aire sous la courbe par découpage, puis test de Wilcoxon apparié.
+- **Repères** : « plafond » (classifieur entraîné sur tout) et, pour SMS Spam,
+  « toujours normal » (classe majoritaire, environ 87 % d'accuracy).
+- **F1** en plus de l'accuracy, car l'accuracy est trompeuse quand une classe est rare.
+- **Naive Bayes multinomial** (adapté aux comptages de mots) au lieu du gaussien d'Onita.
+
+## Fichiers produits (`resultats/`)
+
+- `tableau_classifieurs.md` / `.csv` : résultat du script 02 ;
+- `courbes_<modele>_<budget>.csv` : chaque point de chaque courbe ;
+- `references_<modele>_<budget>.csv` : plafond et classe majoritaire par découpage ;
+- `stats_<modele>_<budget>.csv` : aires sous la courbe, gain, test de Wilcoxon ;
+- `figures/courbe_<jeu>_<modele>_<budget>.pdf` / `.png` : les courbes.
+
+## Organisation du code
+
+- `src/commun.py` : chargement, découpages, sac de mots, classifieurs, boucle d'apprentissage actif ;
+- `src/01_…`, `src/02_…`, `src/03_…` : un script par étape.

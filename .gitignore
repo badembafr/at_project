@@ -1,0 +1,18 @@
+# Données : retéléchargées par clean/src/01_telecharger_donnees.py
+clean/data/
+
+# Python
+__pycache__/
+*.pyc
+
+# LaTeX (fichiers intermédiaires)
+*.aux
+*.log
+*.nav
+*.out
+*.snm
+*.toc
+*.synctex.gz
+
+# Système
+.DS_Store

@@ -1,0 +1,183 @@
+% Fiche de révision pour l'oral de suivi — compilation : tectonic fiche_revision.tex (ou pdfLaTeX)
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage{lmodern}
+\renewcommand{\familydefault}{\sfdefault}
+\usepackage[margin=1.5cm,top=1.3cm,bottom=1.4cm]{geometry}
+\usepackage{xcolor}
+\usepackage{amssymb}
+\usepackage{booktabs}
+\usepackage{multicol}
+\usepackage{enumitem}
+\usepackage[most]{tcolorbox}
+
+\definecolor{bleu}{HTML}{257DE0}
+\definecolor{orange}{HTML}{F47230}
+\definecolor{encre}{HTML}{191919}
+\definecolor{gris}{HTML}{666666}
+\definecolor{fond}{HTML}{F4F8FD}
+
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\setlist{nosep,leftmargin=1.2em}
+\color{encre}
+
+\newtcolorbox{bloc}[1]{enhanced,colback=fond,colframe=bleu,boxrule=0pt,leftrule=3pt,arc=2pt,
+  left=6pt,right=6pt,top=4pt,bottom=4pt,before skip=5pt,after skip=5pt,
+  title={#1},coltitle=bleu,fonttitle=\bfseries\large,attach title to upper={\par\smallskip}}
+\newtcolorbox{chiffres}{enhanced,colback=white,colframe=orange,boxrule=1pt,arc=3pt,
+  left=6pt,right=6pt,top=4pt,bottom=4pt,before skip=5pt,after skip=5pt}
+\newcommand{\gros}[2]{\begin{minipage}[t]{0.19\linewidth}\centering
+  {\LARGE\bfseries\color{orange}#1}\\[1pt]{\footnotesize #2}\end{minipage}}
+\newcommand{\Q}[1]{\par\smallskip{\bfseries\color{bleu}#1}\par}
+\newcommand{\ok}{\textcolor{bleu}{$\checkmark$}}
+\newcommand{\plustard}{\textcolor{gris}{$\rightarrow$}}
+
+\frenchsetup{StandardLists=true}
+\begin{document}
+
+{\huge\bfseries Fiche de révision -- séance de suivi}\\[2pt]
+{\color{gris}À lire avant l'oral (5 minutes). L'essentiel, rien de plus.}
+
+\begin{bloc}{L'article d'Onita en 30 secondes}
+\textbf{Le problème} : annoter des textes coûte cher (par exemple, des médecins pour des comptes rendus de radiologie).\\
+\textbf{Son idée} : combiner \textbf{apprentissage actif} (bien choisir quoi annoter) et \textbf{transfert}
+(s'aider de modèles déjà entraînés ailleurs).\\
+\textbf{Ce qu'elle fait} : elle compare 3 façons de choisir les textes à annoter -- \textbf{hasard},
+\textbf{incertitude} et son \textbf{critère AT} -- sur 5 jeux de données (dont SMS, IMDB, Amazon).\\
+\textbf{Ce qu'elle trouve} : AT $>$ incertitude $>$ hasard.
+\textbf{À quoi ça sert} : avoir un bon classifieur avec moins d'annotations, donc moins de temps et d'argent.\\
+\textbf{Notre projet} : refaire son expérience, puis la prolonger (vrai transfert entre domaines, Sentence-BERT).
+\end{bloc}
+
+\begin{chiffres}
+\centering\textbf{Les 5 chiffres à retenir}\\[3pt]
+\gros{5\,574}{SMS (13\,\% de spams) + 5\,000 avis IMDB + 5\,000 Amazon}\hfill
+\gros{80/20}{80\,\% pour entraîner, 20\,\% pour tester, 10 répétitions}\hfill
+\gros{86,6\,\%}{répondre toujours \og pas spam \fg{} \;(Onita : 86,7\,\%)}\hfill
+\gros{85}{annotations au lieu de 350 : 4 fois moins}\hfill
+\gros{10/10}{l'incertitude gagne à chaque répétition}
+\end{chiffres}
+
+\begin{bloc}{Les mots à connaître}
+\begin{multicols}{2}
+\begin{itemize}
+  \item \textbf{Apprentissage actif} : le modèle choisit lui-même quels textes faire annoter.
+  \item \textbf{Hasard} : on fait annoter des textes tirés au hasard.
+  \item \textbf{Incertitude} : on fait annoter le texte où le modèle hésite le plus (environ 50/50).
+  \item \textbf{Critère AT} (idée d'Onita) : des modèles appris ailleurs donnent leur avis ;
+        on annote là où ils ne sont pas d'accord.
+  \item \textbf{Sac de mots} : on représente un texte en comptant ses mots.
+  \item \textbf{Accuracy} : pourcentage de bonnes réponses.
+  \item \textbf{F1} : mesure si on trouve bien les spams (utile quand ils sont rares).
+\end{itemize}
+\end{multicols}
+\end{bloc}
+
+\begin{bloc}{Où on en est (le plan a 3 étapes)}
+\ok~État de l'art en chapitre, \textbf{enrichi selon les conseils du professeur} (figures, tableaux, texte).\\
+\ok~\textbf{Étape 1 -- reproduire Onita} : classifieurs, puis hasard contre incertitude (\textit{présentée aujourd'hui}).\\
+\plustard~Étape 2 -- critère AT avec un comité appris sur un autre jeu d'avis (IMDB $\leftrightarrow$ Amazon) = le transfert.\\
+\plustard~Étape 3 -- Sentence-BERT à la place du sac de mots.
+\end{bloc}
+
+\begin{bloc}{Résultat 1 -- le tableau des classifieurs \normalsize\textcolor{gris}{(comparé aux tableaux 1 à 3 d'Onita, page 5)}}
+\begin{minipage}[t]{0.47\linewidth}\vspace{0pt}\small
+\begin{tabular}{@{}lccc@{}}
+\toprule
+ & \textbf{Onita} & \textbf{Nous, 50 ex.} & \textbf{Nous, tout} \\
+\midrule
+SMS    & 86,7\,\% & 87,2\,\% & \textbf{98,0\,\%} \\
+IMDB   & 53,6\,\% & 61,7\,\% & \textbf{85,6\,\%} \\
+Amazon & 75,1\,\% & 61,3\,\% & \textbf{85,3\,\%} \\
+\bottomrule
+\end{tabular}\\[2pt]
+{\footnotesize\color{gris}Nous = régression logistique ; \og tout \fg{} $\approx$ 4\,000 textes.}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.50\linewidth}\vspace{0pt}\small
+\begin{itemize}
+  \item Avec tout le jeu : \textbf{meilleurs résultats}, +10 à +32 points.
+  \item Toujours \og pas spam \fg{} = 86,6\,\% ; son meilleur modèle = 86,7\,\%.
+  \item Ses tableaux : arbre et forêt ont des scores \textbf{identiques}.
+  \item Tailles d'entraînement et de test \textbf{non précisées} $\rightarrow$ hypothèse : très peu d'exemples.
+  \item 50 exemples $\rightarrow$ tout : \textbf{jusqu'à +24 points}.
+\end{itemize}
+\end{minipage}
+\end{bloc}
+
+\begin{bloc}{Résultat 2 -- hasard contre incertitude \normalsize\textcolor{gris}{(comparé à la figure 1B d'Onita, page 6)}}
+Sur les SMS, on part des \textbf{mêmes 50 exemples}, puis on en ajoute 300, un par un.
+\begin{itemize}
+  \item La courbe \textcolor{bleu}{\textbf{bleue (incertitude)}} monte beaucoup plus vite que l'\textcolor{orange}{\textbf{orange (hasard)}}.
+  \item Ce que le hasard obtient avec 350 annotations, l'incertitude l'obtient avec \textbf{85} : \textbf{4 fois moins}.
+  \item Même résultat sur les \textbf{10 répétitions}. IMDB et Amazon : même tendance, gain plus faible (environ 2 points).
+  \item \textbf{Conclusion} : on retrouve la tendance d'Onita, l'incertitude fait mieux que le hasard.
+\end{itemize}
+\end{bloc}
+
+\newpage
+
+{\huge\bfseries Questions possibles -- et quoi répondre}\\[2pt]
+{\color{gris}Réponses courtes. Si on ne sait pas, on le dit : \og c'est une bonne question, on va le vérifier \fg{}.}
+
+\begin{multicols}{2}\raggedright
+\Q{C'est quoi l'apprentissage actif, en une phrase ?}
+Au lieu d'annoter des textes au hasard, on laisse le modèle choisir ceux qui l'aideront le plus.
+On obtient un aussi bon modèle avec moins d'annotations.
+
+\Q{Pourquoi l'incertitude marche mieux que le hasard ?}
+Le hasard tombe souvent sur des textes faciles (\og super film ! \fg{}) qui n'apprennent rien au modèle.
+L'incertitude choisit les textes difficiles, ceux où il hésite.
+
+\Q{C'est quoi \og répondre toujours pas spam \fg{} ?}
+Un modèle qui ne lit pas le message. Comme 87\,\% des SMS ne sont pas des spams, il a raison 87\,\% du temps.
+C'est le score minimum à battre.
+
+\Q{Pourquoi la régression logistique et pas le random forest d'Onita ?}
+Elle donne des probabilités fiables (indispensable pour l'incertitude), elle est rapide, et c'est un des
+meilleurs modèles sur nos données. On a quand même refait le protocole d'Onita avec un random forest (annexe A) :
+même allure que sa figure.
+
+\Q{Les meilleurs modèles sont-ils les mêmes que chez Onita ?}
+Non. Chez elle : random forest (SMS, IMDB) et k plus proches voisins (Amazon). Chez nous : Naive Bayes (SMS),
+régression logistique (IMDB, Amazon). Avec tout le jeu, tous les modèles ont des scores plus élevés chez nous.
+
+\Q{Vous êtes sûrs qu'elle a entraîné sur peu d'exemples ?}
+Non, c'est une hypothèse : l'article ne donne ni la taille d'entraînement ni celle de test.
+Sur les SMS, notre random forest avec 50 exemples fait 86,9\,\%, très proche de ses 86,7\,\%.
+
+\columnbreak
+\Q{Pourquoi les SMS, alors que le projet porte sur IMDB et Amazon ?}
+C'est là qu'Onita voit le plus grand écart : le meilleur test pour vérifier notre code.
+IMDB et Amazon restent nos jeux principaux : il en faut deux du même type pour le transfert.
+
+\Q{Pourquoi le F1 en plus de l'accuracy ?}
+Avec seulement 13\,\% de spams, un modèle qui n'en trouve aucun a déjà 87\,\%.
+Le F1 mesure vraiment si on trouve les spams.
+
+\Q{Pourquoi 300 ajouts et pas 50 comme Onita ?}
+Avec 50, les courbes d'IMDB et d'Amazon n'ont pas le temps de se séparer. Le protocole à 50 est en annexe A.
+
+\Q{Pourquoi répéter 10 fois ?}
+Pour vérifier que le résultat n'est pas un coup de chance. Les deux méthodes utilisent les mêmes
+10 découpages, donc la comparaison est juste.
+
+\Q{Pourquoi le gain est faible sur IMDB et Amazon ?}
+Une piste : les avis sont plus variés et plus longs que les SMS. C'est cohérent avec notre état de l'art
+(Ghose et Nguyen, 2024) : les gains de l'apprentissage actif sont fragiles.
+
+\Q{Que signifie \og +10 à +32 points \fg{} ?}
+L'écart avec Onita : SMS 98,0 contre 86,7 (+11), IMDB 85,6 contre 53,6 (+32), Amazon 85,3 contre 75,1 (+10).
+
+\Q{Et \og jusqu'à +24 points \fg{} ?}
+Ce qu'on gagne en passant de 50 exemples à tout le jeu (IMDB : 61,7 $\rightarrow$ 85,6\,\%).
+L'apprentissage actif cherche à récupérer ce gain avec peu d'annotations.
+
+\Q{C'est quoi la suite ?}
+Le critère AT : un comité de modèles appris sur IMDB aide à choisir quoi annoter sur Amazon (et inversement).
+C'est le vrai test du transfert. Puis Sentence-BERT, une représentation plus moderne que le sac de mots.
+\end{multicols}
+
+\end{document}

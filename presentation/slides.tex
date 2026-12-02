@@ -1,0 +1,164 @@
+% Séance de suivi — état d'avancement de la contribution
+% Compilation : pdflatex slides.tex (ou Overleaf, compilateur pdfLaTeX) ; ici : tectonic slides.tex
+% Le dossier figures/ doit être à côté de ce fichier.
+
+\documentclass[aspectratio=169,11pt]{beamer}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{graphicx}
+
+% --- Apparence sobre -------------------------------------------------------
+\definecolor{bleu}{HTML}{257DE0}
+\definecolor{orange}{HTML}{F47230}
+\definecolor{encre}{HTML}{191919}
+\definecolor{gris}{HTML}{666666}
+
+\usetheme{default}
+\setbeamertemplate{navigation symbols}{}
+\setbeamercolor{normal text}{fg=encre}
+\setbeamercolor{structure}{fg=bleu}
+\setbeamercolor{frametitle}{fg=encre}
+\setbeamercolor{framesubtitle}{fg=gris}
+\setbeamercolor{title}{fg=encre}
+\setbeamercolor{subtitle}{fg=gris}
+\setbeamerfont{frametitle}{series=\bfseries,size=\large}
+\setbeamerfont{framesubtitle}{size=\small}
+\setbeamertemplate{itemize items}{\textcolor{bleu}{\textbullet}}
+
+% Pied de page : numéro « 1/3 » sur les 3 diapositives principales, « Annexe » ensuite
+\newcommand{\numero}{\insertframenumber\,/\,3}
+\setbeamertemplate{footline}{%
+  \hspace{1em}\textcolor{gris}{\tiny B. SANGARE, Y. BOGAERT -- Méthodologie de la recherche}%
+  \hfill\textcolor{gris}{\scriptsize\numero}\hspace{1em}\vspace{0.6em}}
+
+\newcommand{\encours}{\textcolor{bleu}{\textbf{en cours}}}
+\newcommand{\avenir}{\textcolor{gris}{\textbf{à venir}}}
+
+% --- Page de titre ---------------------------------------------------------
+\title{Apprentissage actif et transfert :\\reproduire et prolonger Onita (2023)}
+\subtitle{Séance de suivi -- état d'avancement de la contribution}
+\author{Bademba SANGARE \and Yohann BOGAERT}
+\institute{Université Paris 8 -- Master 2 Informatique et Big Data\\[2pt]
+           Méthodologie de la recherche -- 2026-2027}
+\date{Décembre 2026}
+
+\begin{document}
+
+\begin{frame}[plain,noframenumbering]
+  \titlepage
+\end{frame}
+
+% =========================================================================
+\begin{frame}{Où en sommes-nous ?}
+\begin{columns}[T,onlytextwidth]
+  \begin{column}{0.50\textwidth}
+    \textbf{Ce qui est fait}
+    \begin{itemize}\setlength\itemsep{5pt}
+      \item \textbf{État de l'art rédigé} sous forme de chapitre et \textbf{enrichi selon vos conseils} :
+            figures, tableaux de synthèse, texte approfondi.
+      \item \textbf{Problématique et 3 hypothèses} : reproduction, représentation du texte, transfert.
+      \item \textbf{Expériences codées} sur 3 jeux de données :
+            \begin{itemize}
+              \item 5\,574 SMS (13\,\% de spams),
+              \item 5\,000 critiques de films IMDB,
+              \item 5\,000 avis Amazon.
+            \end{itemize}
+            80\,\% pour entraîner, 20\,\% pour tester ; expérience répétée 10 fois.
+    \end{itemize}
+  \end{column}
+  \begin{column}{0.46\textwidth}
+    \textbf{Plan de la contribution}\\[4pt]
+    \small
+    \begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.74\linewidth}l@{}}
+      \toprule
+      \textbf{1.} Reproduire l'expérience d'Onita
+         \textcolor{bleu}{-- premiers résultats aujourd'hui} & \encours \\[5pt]
+      \textbf{2.} Critère AT avec un comité appris sur un autre jeu d'avis (transfert) & \avenir \\[5pt]
+      \textbf{3.} Sentence-BERT à la place du sac de mots & \avenir \\
+      \bottomrule
+    \end{tabular}
+  \end{column}
+\end{columns}
+\end{frame}
+
+% =========================================================================
+\begin{frame}{Résultat 1 : refaire le tableau des classifieurs d'Onita}
+\framesubtitle{Comparé aux tableaux 1 à 3 d'Onita (page 5) -- \% de bonnes réponses sur le test}
+\centering
+\begin{tabular}{lccc}
+  \toprule
+  & \textbf{Onita} & \textbf{Nous} & \textbf{Nous}\\
+  & \footnotesize son meilleur modèle & \footnotesize entraîné sur 50 exemples & \footnotesize entraîné sur tout ($\approx$ 4\,000 ex.)\\
+  \midrule
+  SMS Spam & 86,7\,\% & 87,2\,\% & \textbf{98,0\,\%}\\
+  IMDB     & 53,6\,\% & 61,7\,\% & \textbf{85,6\,\%}\\
+  Amazon   & 75,1\,\% & 61,3\,\% & \textbf{85,3\,\%}\\
+  \bottomrule
+\end{tabular}\\[2pt]
+{\scriptsize\textcolor{gris}{Nous : régression logistique, moyenne sur 10 répétitions.}}
+
+\vspace{4pt}
+\raggedright\small
+\begin{itemize}\setlength\itemsep{1pt}
+  \item Avec tout le jeu, nous observons \textbf{de meilleurs résultats} : \textbf{+10 à +32 points}.
+  \item SMS : répondre \textbf{toujours \og pas spam \fg{}} donne déjà 86,6\,\% ; son meilleur modèle : 86,7\,\%.
+  \item Ses tableaux donnent des scores \textbf{identiques} à l'arbre de décision et à la forêt aléatoire.
+  \item Tailles d'entraînement et de test non précisées -- \textit{notre hypothèse} : très peu d'exemples.
+  \item De 50 exemples à tout le jeu : \textbf{jusqu'à +24 points} -- l'écart que l'apprentissage actif veut réduire.
+\end{itemize}
+\end{frame}
+
+% =========================================================================
+\begin{frame}{Résultat 2 : choisir les exemples au hasard ou par incertitude}
+\framesubtitle{Comparé à la figure 1B d'Onita (page 6) -- SMS Spam, de 50 à 350 exemples annotés}
+\centering
+\includegraphics[width=0.78\textwidth]{figures/courbe_sms_regression_logistique_300.pdf}
+
+\raggedright\small
+\begin{columns}[T,onlytextwidth]
+  \begin{column}{0.60\textwidth}
+    \begin{itemize}\setlength\itemsep{1pt}
+      \item Ce que le hasard obtient avec \textbf{350} annotations,
+            l'incertitude l'obtient avec \textbf{85} : \textbf{4 fois moins}.
+      \item L'incertitude gagne sur les \textbf{10 répétitions}.
+      \item IMDB et Amazon : même tendance, gain plus faible ($\approx$ 2 points).
+    \end{itemize}
+  \end{column}
+  \begin{column}{0.37\textwidth}
+    \textbf{On retrouve la tendance d'Onita.}\\[2pt]
+    \textbf{Ensuite :} critère AT et transfert, puis Sentence-BERT.
+  \end{column}
+\end{columns}
+\end{frame}
+
+% =========================================================================
+% Annexes : à montrer seulement si le professeur pose la question
+\appendix
+\renewcommand{\numero}{Annexe}
+
+\begin{frame}{Annexe A -- protocole exact d'Onita (random forest, 50 ajouts)}
+\framesubtitle{Même allure que sa figure 1B : le hasard reste plat, l'incertitude monte}
+\centering
+\includegraphics[width=0.92\textwidth]{figures/courbe_sms_random_forest_50.pdf}
+
+\raggedright\footnotesize
+Avec un random forest entraîné sur 50 exemples, le hasard reste au niveau \og toujours pas spam \fg{} ;
+l'incertitude atteint 94,6\,\% de bonnes réponses après 50 ajouts. Même tendance qu'Onita, à un niveau plus élevé.
+\end{frame}
+
+\begin{frame}{Annexe B -- Amazon : même tendance, gain plus faible}
+\framesubtitle{Régression logistique, 300 ajouts, 10 répétitions}
+\centering
+\includegraphics[width=0.92\textwidth]{figures/courbe_amazon_regression_logistique_300.pdf}
+
+\raggedright\footnotesize
+Après 300 ajouts : 76,9\,\% (incertitude) contre 74,5\,\% (hasard). IMDB : 76,0\,\% contre 74,1\,\%.
+Cohérent avec notre état de l'art (Ghose et Nguyen, 2024) : les gains de l'apprentissage actif sont fragiles.
+\end{frame}
+
+\end{document}

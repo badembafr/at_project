@@ -1,0 +1,7 @@
+jeu,metrique,aire_hasard,aire_incertitude,gain_moyen,courses_gagnees,p_wilcoxon,plafond_accuracy,plafond_f1,majoritaire_accuracy,majoritaire_f1
+sms,accuracy,0.918,0.9682,0.0502,10/10,0.002,0.9804,0.9221,0.8664,0.0
+sms,f1,0.5478,0.8543,0.3066,10/10,0.002,0.9804,0.9221,0.8664,0.0
+imdb,accuracy,0.697,0.7064,0.0094,8/10,0.0488,0.8563,0.8584,0.501,0.6676
+imdb,f1,0.7019,0.7069,0.005,6/10,0.625,0.8563,0.8584,0.501,0.6676
+amazon,accuracy,0.7049,0.7201,0.0152,7/10,0.084,0.8527,0.8521,0.504,0.0
+amazon,f1,0.7091,0.7242,0.0151,8/10,0.0371,0.8527,0.8521,0.504,0.0
