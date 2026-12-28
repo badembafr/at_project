@@ -9,7 +9,8 @@ du protocole d'Onita (2023), en sac de mots :
 1. comparer des classifieurs (ses tableaux 1 à 3) ;
 2. comparer deux règles de sélection en apprentissage actif, **hasard** et **incertitude** (sa figure 1).
 
-Le critère AT, le transfert entre domaines et Sentence-BERT viendront ensuite.
+Le script 04 ajoute l'**étape 2** du projet : le critère AT et le transfert entre domaines (IMDB ↔ Amazon).
+Sentence-BERT viendra ensuite.
 
 ## Installation
 
@@ -25,6 +26,7 @@ pip install -r requirements.txt
 | `python src/02_comparer_classifieurs.py` | Tableau des classifieurs : 50 exemples contre tout le jeu, comparé aux chiffres d'Onita | ~20 s |
 | `python src/03_apprentissage_actif.py` | Courbes hasard contre incertitude (régression logistique, 300 ajouts), aire sous la courbe et test de Wilcoxon | ~3 min |
 | `python src/03_apprentissage_actif.py --modele random_forest --budget 50` | Même chose avec le protocole exact d'Onita (random forest, 50 ajouts) | ~1 min |
+| `python src/04_critere_at.py` | Critère AT avec un comité du même domaine puis d'un autre domaine, comparé au hasard, à l'incertitude et au transfert direct (20 découpages) | ~8 min (estimation) |
 
 \* sur un portable à 10 cœurs. Option `--figures-seulement` : redessine les figures sans recalculer.
 
@@ -50,6 +52,8 @@ pip install -r requirements.txt
 - `courbes_<modele>_<budget>.csv` : chaque point de chaque courbe ;
 - `references_<modele>_<budget>.csv` : plafond et classe majoritaire par découpage ;
 - `stats_<modele>_<budget>.csv` : aires sous la courbe, gain, test de Wilcoxon ;
+- `at_courbes_…`, `at_stats_…`, `at_transfert_direct_…`, `at_diagnostic_…` (`<modele>_<budget>.csv`) : résultats du script 04 ;
+- `figures/at_<jeu>_<modele>_<budget>.pdf` / `.png` : les courbes du script 04 ;
 - `figures/courbe_<jeu>_<modele>_<budget>.pdf` / `.png` : les courbes.
 
 ## Organisation du code

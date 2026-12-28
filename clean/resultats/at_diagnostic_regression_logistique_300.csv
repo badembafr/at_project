@@ -1,0 +1,5 @@
+jeu,comite,source,acc_regression_logistique,acc_naive_bayes,acc_svm,score_at_median,score_at_max,part_positifs_tous,part_positifs_choisis,mots_median_tous,mots_median_choisis
+imdb,at_meme,imdb,0.8512,0.8342,0.8474,0.0676,1.9175,0.5008,0.4967,170.0,336.5
+imdb,at_autre,amazon,0.7878,0.8136,0.7832,0.0713,3.6345,0.5008,0.4867,170.0,457.5
+amazon,at_meme,amazon,0.8458,0.8382,0.8456,0.0392,1.3406,0.4956,0.5333,71.5,108.0
+amazon,at_autre,imdb,0.771,0.7616,0.7702,0.0345,0.9651,0.4956,0.5933,71.5,112.0

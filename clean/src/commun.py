@@ -81,7 +81,8 @@ def evaluer(clf, X, y) -> dict[str, float]:
     return {"accuracy": accuracy_score(y, pred), "f1": f1_score(y, pred, zero_division=0)}
 
 
-def boucle_active(X, y, d, regle: str, nom_modele: str, budget: int, graine: int) -> list[dict]:
+def boucle_active(X, y, d, regle: str, nom_modele: str, budget: int, graine: int,
+                  scores: np.ndarray | None = None) -> list[dict]:
     """Boucle d'apprentissage actif sur réservoir, annotation simulée.
 
     À chaque itération : on entraîne le classifieur sur les exemples annotés, on l'évalue
@@ -89,7 +90,10 @@ def boucle_active(X, y, d, regle: str, nom_modele: str, budget: int, graine: int
     l'étiquette (elle était cachée jusque-là).
       - "hasard"      : un exemple tiré au hasard ;
       - "incertitude" : l'exemple dont la probabilité prédite est la plus proche de 0,5
-                        (= entropie maximale en binaire, équation (1) d'Onita).
+                        (= entropie maximale en binaire, équation (1) d'Onita) ;
+      - "score_fixe"  : l'exemple au score le plus élevé, `scores` étant calculé une fois pour
+                        toutes avant la boucle (un score par document). C'est le cas du critère
+                        AT : le comité est figé, donc le classement ne change jamais.
     Renvoie une liste de budget + 1 points : le point 0 correspond aux 50 exemples initiaux,
     identiques pour toutes les règles.
     """
@@ -110,6 +114,8 @@ def boucle_active(X, y, d, regle: str, nom_modele: str, budget: int, graine: int
         elif regle == "incertitude":
             u = np.abs(clf.predict_proba(X[reservoir])[:, 1] - 0.5)
             k = rng.choice(np.flatnonzero(u == u.min()))  # ex aequo départagés au hasard
+        elif regle == "score_fixe":
+            k = int(np.argmax(scores[reservoir]))
         else:
             raise ValueError(regle)
         annotes.append(reservoir[k])
