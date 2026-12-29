@@ -1,0 +1,13 @@
+jeu,comite,groupe,textes,erreur_comite,part_hesitation,part_votes_differents,part_positifs,mots_median,part_score_regression_logistique,part_score_naive_bayes,part_score_svm
+imdb,at_meme,tous,5000,0.1372,0.0938,0.1752,0.5008,170.0,0.6503,0.2437,0.106
+imdb,at_meme,300 choisis,300,0.22,0.0133,0.7267,0.4967,336.5,0.5974,0.2735,0.1291
+imdb,at_meme,50 choisis,50,0.28,0.0,1.0,0.48,373.0,0.6073,0.256,0.1368
+imdb,at_autre,tous,5000,0.199,0.0898,0.186,0.5008,170.0,0.5988,0.231,0.1702
+imdb,at_autre,300 choisis,300,0.43,0.0033,0.66,0.4867,457.5,0.5747,0.204,0.2213
+imdb,at_autre,50 choisis,50,0.62,0.0,0.96,0.64,613.5,0.5926,0.1569,0.2506
+amazon,at_meme,tous,5000,0.139,0.0964,0.1608,0.4956,71.5,0.5525,0.3306,0.1169
+amazon,at_meme,300 choisis,300,0.29,0.15,0.7733,0.5333,108.0,0.4834,0.3909,0.1257
+amazon,at_meme,50 choisis,50,0.26,0.0,1.0,0.74,126.5,0.5066,0.3378,0.1556
+amazon,at_autre,tous,5000,0.2042,0.199,0.2664,0.4956,71.5,0.4849,0.4083,0.1067
+amazon,at_autre,300 choisis,300,0.3667,0.2867,0.94,0.5933,112.0,0.4863,0.4489,0.0648
+amazon,at_autre,50 choisis,50,0.32,0.0,1.0,0.62,141.5,0.5369,0.3707,0.0925
