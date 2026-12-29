@@ -1,0 +1,7 @@
+jeu,regle,decoupages,gain_comptages,gain_tfidf,difference,p_wilcoxon,p_holm
+imdb,incertitude,20,0.0112,0.0164,0.0052,0.0897,0.0897
+imdb,at_meme,20,-0.0506,-0.0694,-0.0188,0.001,0.002
+imdb,at_autre,20,-0.0142,-0.0604,-0.0462,0.0,0.0
+amazon,incertitude,20,0.0171,0.0091,-0.008,0.0532,0.1063
+amazon,at_meme,20,-0.0467,-0.0493,-0.0027,0.498,0.498
+amazon,at_autre,20,-0.0406,-0.0254,0.0152,0.001,0.003

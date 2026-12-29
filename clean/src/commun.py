@@ -6,7 +6,7 @@ import numpy as np
 import pandas as pd
 from sklearn.dummy import DummyClassifier
 from sklearn.ensemble import RandomForestClassifier
-from sklearn.feature_extraction.text import CountVectorizer
+from sklearn.feature_extraction.text import CountVectorizer, TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import accuracy_score, f1_score
 from sklearn.model_selection import train_test_split
@@ -18,6 +18,7 @@ RESULTATS = RACINE / "resultats"
 
 JEUX = ["sms", "imdb", "amazon"]
 NOMS_JEUX = {"sms": "SMS Spam", "imdb": "IMDB", "amazon": "Amazon"}
+REPRESENTATIONS = {"comptages": CountVectorizer, "tfidf": TfidfVectorizer}
 PART_TEST = 0.2   # 20 % des documents servent uniquement à l'évaluation
 N_INITIAL = 50    # comme Onita : on part de 50 exemples annotés
 
@@ -43,22 +44,29 @@ def decoupage(y: np.ndarray, graine: int) -> dict[str, np.ndarray]:
     return {"test": idx_test, "initial": idx_init, "reservoir": idx_pool}
 
 
-def sac_de_mots(textes: np.ndarray, d: dict[str, np.ndarray]):
-    """Sac de mots comme Onita (CountVectorizer par défaut).
+def sac_de_mots(textes: np.ndarray, d: dict[str, np.ndarray], representation: str = "comptages"):
+    """Sac de mots.
+
+    "comptages" : comme Onita (CountVectorizer par défaut) ; un texte long a de grandes valeurs.
+    "tfidf"     : comptages pondérés par la rareté du mot, puis ramenés à une norme de 1 ;
+                  un texte long ne pèse alors pas plus qu'un texte court.
 
     Le vocabulaire est appris sur la partie entraînement (initial + réservoir), qui est
     disponible sans étiquettes ; le jeu de test n'est jamais vu.
     """
-    vect = CountVectorizer()
+    vect = REPRESENTATIONS[representation]()
     idx_train = np.concatenate([d["initial"], d["reservoir"]])
     vect.fit(textes[idx_train])
     return vect.transform(textes)
 
 
-def modele(nom: str, graine: int = 0):
-    """Les classifieurs utilisés. Naive Bayes multinomial = la version adaptée aux comptages de mots."""
+def modele(nom: str, graine: int = 0, equilibre: bool = False):
+    """Les classifieurs utilisés. Naive Bayes multinomial = la version adaptée aux comptages de mots.
+
+    `equilibre` (régression logistique seulement) donne le même poids total aux deux classes.
+    """
     if nom == "regression_logistique":
-        return LogisticRegression(max_iter=2000)
+        return LogisticRegression(max_iter=2000, class_weight="balanced" if equilibre else None)
     if nom == "naive_bayes":
         return MultinomialNB()
     if nom == "random_forest":
@@ -81,8 +89,24 @@ def evaluer(clf, X, y) -> dict[str, float]:
     return {"accuracy": accuracy_score(y, pred), "f1": f1_score(y, pred, zero_division=0)}
 
 
+def entrainer(clf, X, y):
+    """clf.fit(X, y), en plus rapide pour la régression logistique, sans changer le résultat.
+
+    Un mot absent de tous les exemples annotés reçoit un poids nul (pénalité L2). On entraîne donc
+    seulement sur les mots présents, puis on remet les autres poids à zéro.
+    """
+    if not isinstance(clf, LogisticRegression):
+        return clf.fit(X, y)
+    presents = np.unique(X.indices)
+    clf.fit(X[:, presents], y)
+    poids = np.zeros((clf.coef_.shape[0], X.shape[1]))
+    poids[:, presents] = clf.coef_
+    clf.coef_, clf.n_features_in_ = poids, X.shape[1]
+    return clf
+
+
 def boucle_active(X, y, d, regle: str, nom_modele: str, budget: int, graine: int,
-                  scores: np.ndarray | None = None) -> list[dict]:
+                  scores: np.ndarray | None = None, equilibre: bool = False) -> list[dict]:
     """Boucle d'apprentissage actif sur réservoir, annotation simulée.
 
     À chaque itération : on entraîne le classifieur sur les exemples annotés, on l'évalue
@@ -102,10 +126,10 @@ def boucle_active(X, y, d, regle: str, nom_modele: str, budget: int, graine: int
     reservoir = d["reservoir"].copy()
     courbe = []
     for t in range(budget + 1):
-        clf = modele(nom_modele, graine)
+        clf = modele(nom_modele, graine, equilibre)
         if nom_modele == "random_forest":
             clf.set_params(n_jobs=1)  # la parallélisation se fait déjà sur les répétitions
-        clf.fit(X[annotes], y[annotes])
+        entrainer(clf, X[annotes], y[annotes])
         courbe.append({"n_annotes": len(annotes), **evaluer(clf, X[d["test"]], y[d["test"]])})
         if t == budget:
             break

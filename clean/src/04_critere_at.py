@@ -19,18 +19,33 @@ Statistiques : aire sous la courbe par découpage, test de Wilcoxon apparié pou
 règles, puis correction de Holm (6 comparaisons par jeu et par mesure). Les découpages réutilisent
 les mêmes 5 000 documents : ils ne sont pas indépendants, les p-valeurs sont donc indicatives.
 
-Sorties (dans resultats/), avec <s> = <modele>_<budget> :
+Représentation des textes (--representation) :
+    - comptages : le sac de mots d'Onita (par défaut) ;
+    - tfidf     : notre variante. Avec les comptages, AT choisit surtout des textes longs ; TF-IDF
+      ramène tous les textes à la même norme. Elle s'applique au comité ET au classifieur de la
+      boucle, sur les mêmes découpages. Si les courbes « comptages » existent déjà, le script
+      compare le gain de chaque règle sur le hasard dans les deux représentations.
+      Avec TF-IDF, la régression logistique de la boucle pondère les classes : sans cela, un léger
+      déséquilibre des exemples annotés suffit à lui faire prédire presque toujours la même classe.
+
+Reprise : chaque découpage terminé est enregistré dans data/reprise/. Après une interruption,
+relancer la même commande reprend où le calcul s'était arrêté.
+
+Sorties (dans resultats/), avec <s> = <modele>_<budget>, ou tfidf_<modele>_<budget> :
     at_courbes_<s>.csv, at_stats_<s>.csv, at_transfert_direct_<s>.csv, at_diagnostic_<s>.csv,
-    figures/at_<jeu>_<s>.(pdf|png)
+    figures/at_<jeu>_<s>.(pdf|png) ; et at_comparaison_<s>.csv pour la variante tfidf
 
 Usage (après le script 01) :
     python src/04_critere_at.py --rep 2 --budget 20                 # essai rapide
     python src/04_critere_at.py                                     # 20 découpages, 300 ajouts
+    python src/04_critere_at.py --representation tfidf              # variante TF-IDF
     python src/04_critere_at.py --modele random_forest --budget 50  # protocole d'Onita
 """
 
 import argparse
 import importlib
+import shutil
+import time
 from itertools import combinations
 
 import matplotlib
@@ -42,14 +57,13 @@ import pandas as pd  # noqa: E402
 from joblib import Parallel, delayed  # noqa: E402
 from scipy.stats import wilcoxon  # noqa: E402
 from sklearn.calibration import CalibratedClassifierCV  # noqa: E402
-from sklearn.feature_extraction.text import CountVectorizer  # noqa: E402
 from sklearn.linear_model import LogisticRegression  # noqa: E402
 from sklearn.metrics import accuracy_score, f1_score  # noqa: E402
 from sklearn.naive_bayes import MultinomialNB  # noqa: E402
 from sklearn.svm import LinearSVC  # noqa: E402
 
-from commun import (DATA, NOMS_JEUX, NOMS_MODELES, RESULTATS, boucle_active, charger,  # noqa: E402
-                    decoupage, sac_de_mots)
+from commun import (DATA, NOMS_JEUX, NOMS_MODELES, REPRESENTATIONS, RESULTATS,  # noqa: E402
+                    boucle_active, charger, decoupage, sac_de_mots)
 
 AUTRE = {"imdb": "amazon", "amazon": "imdb"}   # chaque jeu d'avis sert de source à l'autre
 N_SOURCE = 5000
@@ -60,6 +74,7 @@ NOMS_REGLES = {"hasard": "Hasard", "incertitude": "Incertitude",
                "at_meme": "AT, même domaine", "at_autre": "AT, autre domaine"}
 COULEURS = {"hasard": "#f47230", "incertitude": "#257de0", "at_meme": "#1baf7a", "at_autre": "#a83279"}
 STYLES = {"hasard": "--", "incertitude": "-", "at_meme": "-.", "at_autre": (0, (6, 1.5))}
+NOMS_REPRESENTATIONS = {"comptages": "comptages de mots", "tfidf": "TF-IDF"}
 GRIS, ENCRE, ENCRE2, GRILLE = "#666666", "#191919", "#666666", "#e7e7e7"
 
 
@@ -92,14 +107,14 @@ def preparer_source(jeu: str) -> None:
 
 # ---------- Comité et critère AT ----------
 
-def entrainer_comite(source: str):
+def entrainer_comite(source: str, representation: str = "comptages"):
     """Comité figé. Il garde SON vocabulaire (celui de la source), distinct de celui de la boucle.
 
     Naive Bayes et SVM sont calibrés : le SVM ne donne pas de probabilités, et celles de
     Naive Bayes, presque toujours proches de 0 ou 1, domineraient à elles seules le désaccord.
     """
     textes, y = charger(f"{source}_source")
-    vect = CountVectorizer()
+    vect = REPRESENTATIONS[representation]()
     X = vect.fit_transform(textes)
     membres = {
         "regression_logistique": LogisticRegression(max_iter=2000),
@@ -125,17 +140,45 @@ def score_at(p1: np.ndarray) -> np.ndarray:
 
 # ---------- Expériences ----------
 
-def un_decoupage(jeu, rep, nom_modele, budget, scores):
-    """Les quatre règles sur un même découpage : elles partent des mêmes 50 exemples."""
+def un_decoupage(jeu, rep, nom_modele, budget, scores, representation, dossier):
+    """Les quatre règles sur un même découpage : elles partent des mêmes 50 exemples.
+
+    Le résultat est enregistré dans `dossier` ; s'il y est déjà, il n'est pas recalculé.
+    """
+    fichier = dossier / f"{jeu}_{rep}.csv"
+    if fichier.exists():
+        return fichier
     textes, y = charger(jeu)
     d = decoupage(y, rep)
-    X = sac_de_mots(textes, d).tocsr()
+    X = sac_de_mots(textes, d, representation).tocsr()
     lignes = []
     for regle in REGLES:
         nom = "score_fixe" if regle in scores else regle
-        courbe = boucle_active(X, y, d, nom, nom_modele, budget, rep, scores.get(regle))
+        courbe = boucle_active(X, y, d, nom, nom_modele, budget, rep, scores.get(regle),
+                               equilibre=representation == "tfidf")
         lignes += [{"jeu": jeu, "rep": rep, "regle": regle, **p} for p in courbe]
-    return lignes
+    provisoire = fichier.with_suffix(".tmp")   # renommé à la fin : jamais de fichier à moitié écrit
+    pd.DataFrame(lignes).to_csv(provisoire, index=False)
+    provisoire.replace(fichier)
+    return fichier
+
+
+def tous_les_decoupages(n_rep, nom_modele, budget, scores, representation, dossier):
+    """Lance les découpages en parallèle, en affichant l'avancement et en reprenant l'existant."""
+    dossier.mkdir(parents=True, exist_ok=True)
+    taches = [(jeu, rep) for rep in range(n_rep) for jeu in AUTRE]
+    restantes = [t for t in taches if not (dossier / f"{t[0]}_{t[1]}.csv").exists()]
+    if len(restantes) < len(taches):
+        print(f"Reprise : {len(taches) - len(restantes)} découpages déjà calculés")
+    debut = time.time()
+    sorties = Parallel(n_jobs=-1, return_as="generator_unordered")(
+        delayed(un_decoupage)(jeu, rep, nom_modele, budget, scores[jeu], representation, dossier)
+        for jeu, rep in restantes)
+    for i, fichier in enumerate(sorties, 1):
+        print(f"  {i}/{len(restantes)} terminé ({fichier.stem}), {(time.time() - debut) / 60:.1f} min",
+              flush=True)
+    return pd.concat([pd.read_csv(dossier / f"{jeu}_{rep}.csv") for jeu in AUTRE for rep in range(n_rep)],
+                     ignore_index=True)
 
 
 def transfert_direct(jeu, version, p1, n_rep):
@@ -195,9 +238,36 @@ def statistiques(df):
     return pd.concat(blocs, ignore_index=True)
 
 
+def comparer_representations(comptages, tfidf):
+    """Le gain de chaque règle sur le hasard change-t-il avec TF-IDF ?
+
+    Comparer les gains, et non les accuracy brutes, évite de confondre « TF-IDF aide AT » avec
+    « TF-IDF aide toutes les règles ». Test apparié sur les découpages communs, puis Holm.
+    """
+    def gains(df, jeu):
+        aire = df[df.jeu == jeu].groupby(["rep", "regle"])["accuracy"].mean().unstack("regle")
+        return aire.sub(aire["hasard"], axis=0)
+
+    blocs = []
+    for jeu in AUTRE:
+        g_c, g_t = gains(comptages, jeu), gains(tfidf, jeu)
+        communs = g_c.index.intersection(g_t.index)
+        lignes = []
+        for regle in REGLES[1:]:
+            c, t = g_c.loc[communs, regle], g_t.loc[communs, regle]
+            lignes.append({"jeu": jeu, "regle": regle, "decoupages": len(communs),
+                           "gain_comptages": c.mean(), "gain_tfidf": t.mean(),
+                           "difference": (t - c).mean(),
+                           "p_wilcoxon": wilcoxon(t - c).pvalue if (t - c).any() else 1.0})
+        bloc = pd.DataFrame(lignes)
+        bloc["p_holm"] = holm(bloc["p_wilcoxon"].to_numpy())
+        blocs.append(bloc)
+    return pd.concat(blocs, ignore_index=True)
+
+
 # ---------- Figure ----------
 
-def tracer(df, direct, jeu, nom_modele, budget):
+def tracer(df, direct, jeu, nom_modele, representation, suffixe):
     sous = df[df.jeu == jeu]
     repere = direct[(direct.jeu == jeu) & (direct.comite == "at_autre")]
     fig, axes = plt.subplots(1, 2, figsize=(10, 4.2))
@@ -211,7 +281,8 @@ def tracer(df, direct, jeu, nom_modele, budget):
         ax.axhline(niveau, color=GRIS, lw=1.2, ls=":")
         ax.annotate(f"transfert direct depuis {NOMS_JEUX[AUTRE[jeu]]}, 0 annotation ({niveau:.2f})",
                     (sous.n_annotes.min(), niveau), xytext=(2, 4), textcoords="offset points",
-                    ha="left", va="bottom", fontsize=9, color=ENCRE2)
+                    ha="left", va="bottom", fontsize=9, color=ENCRE2, zorder=5,
+                    bbox={"facecolor": "white", "alpha": 0.8, "edgecolor": "none", "pad": 1})
         bas, haut = ax.get_ylim()
         ax.set_ylim(bas, haut + 0.08 * (haut - bas))   # place pour l'étiquette du repère
         ax.set_title(titre, fontsize=12, color=ENCRE, loc="left")
@@ -222,14 +293,14 @@ def tracer(df, direct, jeu, nom_modele, budget):
             ax.spines[cote].set_visible(False)
         for cote in ("left", "bottom"):
             ax.spines[cote].set_color("#c2c2c2")
-    fig.suptitle(f"{NOMS_JEUX[jeu]} — {NOMS_MODELES[nom_modele].lower()}, "
+    fig.suptitle(f"{NOMS_JEUX[jeu]} — {NOMS_MODELES[nom_modele].lower()}, {NOMS_REPRESENTATIONS[representation]}, "
                  f"moyenne ± écart-type sur {sous.rep.nunique()} répétitions",
                  fontsize=11, color=ENCRE2, x=0.01, ha="left")
     fig.legend(*axes[0].get_legend_handles_labels(), frameon=False, fontsize=10, ncol=4,
                loc="lower center", handlelength=3.5)
     fig.tight_layout(rect=(0, 0.07, 1, 1))
     for ext in ("pdf", "png"):
-        fig.savefig(RESULTATS / "figures" / f"at_{jeu}_{nom_modele}_{budget}.{ext}", dpi=200)
+        fig.savefig(RESULTATS / "figures" / f"at_{jeu}_{suffixe}.{ext}", dpi=200)
     plt.close(fig)
 
 
@@ -239,10 +310,16 @@ if __name__ == "__main__":
                     choices=["regression_logistique", "naive_bayes", "random_forest"])
     ap.add_argument("--budget", type=int, default=300, help="nombre d'exemples ajoutés un par un")
     ap.add_argument("--rep", type=int, default=20, help="nombre de découpages (20, comme Onita)")
+    ap.add_argument("--representation", default="comptages", choices=list(REPRESENTATIONS))
+    ap.add_argument("--recommencer", action="store_true",
+                    help="oublier les découpages enregistrés par un calcul interrompu")
     ap.add_argument("--figures-seulement", action="store_true",
                     help="redessiner les figures à partir des CSV déjà calculés")
     a = ap.parse_args()
     suffixe = f"{a.modele}_{a.budget}"
+    f_comptages = RESULTATS / f"at_courbes_{suffixe}.csv"
+    if a.representation != "comptages":
+        suffixe = f"{a.representation}_{suffixe}"
 
     if a.figures_seulement:
         df = pd.read_csv(RESULTATS / f"at_courbes_{suffixe}.csv")
@@ -251,7 +328,7 @@ if __name__ == "__main__":
         for jeu in AUTRE:
             preparer_source(jeu)
         print("Entraînement des comités…")
-        comites = {jeu: entrainer_comite(jeu) for jeu in AUTRE}
+        comites = {jeu: entrainer_comite(jeu, a.representation) for jeu in AUTRE}
 
         scores, direct, diag = {}, [], []
         for jeu in AUTRE:
@@ -264,18 +341,21 @@ if __name__ == "__main__":
                 diag.append(diagnostic(jeu, version, source, p1, scores[jeu][version], a.budget))
         direct = pd.DataFrame(direct)
         direct.to_csv(RESULTATS / f"at_transfert_direct_{suffixe}.csv", index=False)
-        pd.DataFrame(diag).round(4).to_csv(RESULTATS / f"at_diagnostic_{suffixe}.csv", index=False)
+        diag = pd.DataFrame(diag).round(4)
+        diag.to_csv(RESULTATS / f"at_diagnostic_{suffixe}.csv", index=False)
 
-        res = Parallel(n_jobs=-1, verbose=5)(
-            delayed(un_decoupage)(jeu, rep, a.modele, a.budget, scores[jeu])
-            for jeu in AUTRE for rep in range(a.rep))
-        df = pd.DataFrame([p for course in res for p in course])
+        dossier = DATA / "reprise" / suffixe
+        if a.recommencer:
+            shutil.rmtree(dossier, ignore_errors=True)
+        print(f"{2 * a.rep} découpages à calculer (Ctrl+C possible : relancer la commande reprend le calcul)")
+        df = tous_les_decoupages(a.rep, a.modele, a.budget, scores, a.representation, dossier)
         df.to_csv(RESULTATS / f"at_courbes_{suffixe}.csv", index=False)
+        shutil.rmtree(dossier)   # tout est dans at_courbes : la reprise n'est plus utile
 
     stats = statistiques(df)
     stats.round(4).to_csv(RESULTATS / f"at_stats_{suffixe}.csv", index=False)
     for jeu in AUTRE:
-        tracer(df, direct, jeu, a.modele, a.budget)
+        tracer(df, direct, jeu, a.modele, a.representation, suffixe)
 
     pd.set_option("display.width", 200, "display.max_columns", 20)
     print("\nComparaison des règles (aire sous la courbe, accuracy)")
@@ -288,3 +368,16 @@ if __name__ == "__main__":
     print("\nAccuracy moyenne selon le nombre d'exemples annotés")
     tab = df[df.n_annotes.isin(pts)].groupby(["jeu", "regle", "n_annotes"])["accuracy"].mean()
     print(tab.unstack("n_annotes").round(3).to_string())
+
+    diag = pd.read_csv(RESULTATS / f"at_diagnostic_{suffixe}.csv")
+    print("\nTextes préférés par AT : longueur médiane en mots")
+    print(diag[["jeu", "comite", "mots_median_tous", "mots_median_choisis"]].to_string(index=False))
+
+    if a.representation != "comptages":
+        if f_comptages.exists():
+            comp = comparer_representations(pd.read_csv(f_comptages), df)
+            comp.round(4).to_csv(RESULTATS / f"at_comparaison_{suffixe}.csv", index=False)
+            print("\nGain sur le hasard : comptages contre TF-IDF (aire sous la courbe, accuracy)")
+            print(comp.round(4).to_string(index=False))
+        else:
+            print(f"\nPas de comparaison avec les comptages : {f_comptages.name} est absent")
