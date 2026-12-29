@@ -10,12 +10,19 @@ du protocole d'Onita (2023), en sac de mots :
 2. comparer deux règles de sélection en apprentissage actif, **hasard** et **incertitude** (sa figure 1).
 
 Le script 04 ajoute l'**étape 2** du projet : le critère AT et le transfert entre domaines (IMDB ↔ Amazon).
-Sentence-BERT viendra ensuite.
+Le script 06 calcule les vecteurs Sentence-BERT de l'**étape 3** (H2), que le script 04 utilise ensuite.
 
 ## Installation
 
 ```bash
 pip install -r requirements.txt
+```
+
+Pour Sentence-BERT seulement (PyTorch en version processeur, plus légère) :
+
+```bash
+pip install torch --index-url https://download.pytorch.org/whl/cpu
+pip install sentence-transformers
 ```
 
 ## Lancer, dans l'ordre (depuis ce dossier `clean/`)
@@ -29,6 +36,8 @@ pip install -r requirements.txt
 | `python src/04_critere_at.py` | Critère AT avec un comité du même domaine puis d'un autre domaine, comparé au hasard, à l'incertitude et au transfert direct (20 découpages) | ~1 h sur 12 processus avant accélération du code |
 | `python src/04_critere_at.py --representation tfidf` | Variante TF-IDF : même expérience, avec des textes ramenés à la même norme, puis comparaison avec les comptages | ~3 min sur 12 processus |
 | `python src/04_critere_at.py --comite calibre` | Même expérience, avec les trois membres du comité calibrés | quelques minutes |
+| `python src/06_calculer_vecteurs.py` | Un vecteur Sentence-BERT par texte (à faire une seule fois) | dépend du processeur |
+| `python src/04_critere_at.py --representation sbert` | Même expérience avec Sentence-BERT, puis comparaison avec les comptages | quelques minutes |
 | `python src/05_analyser_choix_at.py` | Quels textes AT choisit-il, et que devient le classifieur ensuite ? | < 1 min |
 
 \* sur un portable à 10 cœurs. Option `--figures-seulement` : redessine les figures sans recalculer.
@@ -55,7 +64,7 @@ pip install -r requirements.txt
 - `courbes_<modele>_<budget>.csv` : chaque point de chaque courbe ;
 - `references_<modele>_<budget>.csv` : plafond et classe majoritaire par découpage ;
 - `stats_<modele>_<budget>.csv` : aires sous la courbe, gain, test de Wilcoxon ;
-- `at_courbes_…`, `at_stats_…`, `at_transfert_direct_…`, `at_diagnostic_…` (`<modele>_<budget>.csv`) : résultats du script 04 (préfixes `tfidf_` et `calibre_` pour les variantes) ;
+- `at_courbes_…`, `at_stats_…`, `at_transfert_direct_…`, `at_diagnostic_…` (`<modele>_<budget>.csv`) : résultats du script 04 (préfixes `tfidf_`, `sbert_` et `calibre_` pour les variantes) ;
 - `at_comparaison_…` : gain de chaque règle sur le hasard, référence contre variante ;
 - `analyse_at_…` : résultats du script 05 ;
 - `figures/at_<jeu>_<modele>_<budget>.pdf` / `.png` : les courbes du script 04 ;

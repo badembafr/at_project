@@ -1,0 +1,7 @@
+jeu,regle,decoupages,gain_reference,gain_sbert,difference,p_wilcoxon,p_holm
+imdb,incertitude,20,0.0108,-0.0028,-0.0136,0.0064,0.0128
+imdb,at_meme,20,-0.0506,-0.0296,0.021,0.0017,0.0051
+imdb,at_autre,20,-0.0142,-0.0183,-0.0041,0.5459,0.5459
+amazon,incertitude,20,0.0171,0.0123,-0.0048,0.498,0.498
+amazon,at_meme,20,-0.0467,-0.17,-0.1234,0.0,0.0
+amazon,at_autre,20,-0.0406,0.0052,0.0458,0.0,0.0

@@ -4,14 +4,15 @@ Trois questions :
     1. Quels textes AT choisit-il ? On compare les `budget` textes au score AT le plus élevé à
        l'ensemble du jeu : le comité s'y trompe-t-il plus souvent ? hésite-t-il ? ses membres
        prédisent-ils des classes différentes, ou la même classe avec une confiance différente ?
-    2. Quel membre du comité crée le désaccord ? (part de chacun dans le score AT)
+    2. Quel membre du comité crée le désaccord ? (part de chacun dans le score AT, et taux d'erreur de
+       chacun sur les textes choisis)
     3. Que devient le classifieur une fois ces textes annotés ? S'il prédit presque toujours la
        même classe, son accuracy tombe vers 0,5.
 
 Les vraies étiquettes servent ici à comprendre le résultat, jamais à choisir les textes.
 Deux protocoles : random forest et 50 ajouts (Onita), régression logistique et 300 ajouts (le nôtre).
 
-Sorties (dans resultats/), avec <r> = comptages ou tfidf :
+Sorties (dans resultats/), avec <r> = comptages, tfidf ou sbert :
     analyse_at_textes_<r>.csv, analyse_at_modele_<r>.csv, figures/analyse_at_<r>.(pdf|png)
 
 Usage (après le script 04, qui crée les textes source) :
@@ -57,14 +58,15 @@ def decrire(p1, y, longueur, qui) -> dict:
             "part_votes_differents": np.mean(votes.any(axis=0) & ~votes.all(axis=0)),
             "part_positifs": vrai.mean(),
             "mots_median": np.median(longueur[qui]),
-            **{f"part_score_{m}": v for m, v in zip(MEMBRES, kl / kl.sum())}}
+            **{f"part_score_{m}": v for m, v in zip(MEMBRES, kl / kl.sum())},
+            **{f"erreur_{m}": np.mean(v != vrai) for m, v in zip(MEMBRES, votes)}}
 
 
 def etat_du_modele(jeu, rep, representation, scores):
     """Classifieur entraîné en une fois sur les 50 exemples initiaux + les textes choisis."""
     textes, y = charger(jeu)
     d = decoupage(y, rep)
-    X = sac_de_mots(textes, d, representation).tocsr()
+    X = sac_de_mots(textes, d, representation)
     lignes = []
     for nom, budget in PROTOCOLES:
         choix = {"hasard": np.random.default_rng(rep).permutation(d["reservoir"])[:budget]}
@@ -72,7 +74,7 @@ def etat_du_modele(jeu, rep, representation, scores):
             choix[version] = d["reservoir"][np.argsort(-s[d["reservoir"]], kind="stable")[:budget]]
         for regle, ajoutes in choix.items():
             annotes = np.concatenate([d["initial"], ajoutes])
-            clf = modele(nom, rep, equilibre=representation == "tfidf")
+            clf = modele(nom, rep, equilibre=representation != "comptages")
             if nom == "random_forest":
                 clf.set_params(n_jobs=1)
             entrainer(clf, X[annotes], y[annotes])
@@ -157,6 +159,8 @@ if __name__ == "__main__":
                            "mots_median"]].round(3).to_string(index=False))
     print("\n2. Quel membre du comité crée le désaccord ? (part du score AT)")
     print(groupes[fixes + [f"part_score_{m}" for m in MEMBRES]].round(3).to_string(index=False))
+    print("\nErreur de chaque membre")
+    print(groupes[fixes + [f"erreur_{m}" for m in MEMBRES]].round(3).to_string(index=False))
     print("\nErreur du comité par dixième de score AT (10 = désaccord maximal)")
     print(tranches.pivot(index=["jeu", "comite"], columns="dixieme", values="erreur_comite").round(3).to_string())
     print("\n3. Que devient le classifieur ? (moyenne sur les découpages)")

@@ -1,9 +1,11 @@
 """Fonctions partagées par les scripts : données, découpages, représentation, modèles."""
 
+import hashlib
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from scipy.sparse import issparse
 from sklearn.dummy import DummyClassifier
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.feature_extraction.text import CountVectorizer, TfidfVectorizer
@@ -18,9 +20,45 @@ RESULTATS = RACINE / "resultats"
 
 JEUX = ["sms", "imdb", "amazon"]
 NOMS_JEUX = {"sms": "SMS Spam", "imdb": "IMDB", "amazon": "Amazon"}
-REPRESENTATIONS = {"comptages": CountVectorizer, "tfidf": TfidfVectorizer}
 PART_TEST = 0.2   # 20 % des documents servent uniquement à l'évaluation
 N_INITIAL = 50    # comme Onita : on part de 50 exemples annotés
+
+
+def cles(textes) -> np.ndarray:
+    """Empreinte de chaque texte, pour retrouver son vecteur Sentence-BERT."""
+    return np.array([hashlib.sha1(str(t).encode()).hexdigest() for t in textes])
+
+
+class VecteursSbert:
+    """Vecteurs Sentence-BERT calculés par le script 06, avec les méthodes d'un vectoriseur.
+
+    Le modèle est pré-entraîné et figé : `fit` n'apprend rien, il charge les vecteurs.
+    """
+
+    def fit(self, textes):
+        fichiers = sorted((DATA / "vecteurs").glob("*.npz"))
+        if not fichiers:
+            raise FileNotFoundError("Vecteurs absents : lancer d'abord python src/06_calculer_vecteurs.py")
+        self.vecteurs, encodeurs = {}, set()
+        for f in fichiers:
+            z = np.load(f)
+            encodeurs.add(str(z["encodeur"]))
+            self.vecteurs.update(zip(z["cles"], z["vecteurs"].astype(float)))
+        if len(encodeurs) > 1:
+            raise ValueError(f"Vecteurs issus de modèles différents : {encodeurs}. Relancer le script 06.")
+        return self
+
+    def transform(self, textes):
+        try:
+            return np.array([self.vecteurs[c] for c in cles(textes)])
+        except KeyError:
+            raise KeyError("Des textes n'ont pas de vecteur : relancer python src/06_calculer_vecteurs.py") from None
+
+    def fit_transform(self, textes):
+        return self.fit(textes).transform(textes)
+
+
+REPRESENTATIONS = {"comptages": CountVectorizer, "tfidf": TfidfVectorizer, "sbert": VecteursSbert}
 
 
 def charger(nom: str) -> tuple[np.ndarray, np.ndarray]:
@@ -45,11 +83,12 @@ def decoupage(y: np.ndarray, graine: int) -> dict[str, np.ndarray]:
 
 
 def sac_de_mots(textes: np.ndarray, d: dict[str, np.ndarray], representation: str = "comptages"):
-    """Sac de mots.
+    """Représentation des textes.
 
     "comptages" : comme Onita (CountVectorizer par défaut) ; un texte long a de grandes valeurs.
     "tfidf"     : comptages pondérés par la rareté du mot, puis ramenés à une norme de 1 ;
                   un texte long ne pèse alors pas plus qu'un texte court.
+    "sbert"     : un vecteur Sentence-BERT par texte, de norme 1 (script 06).
 
     Le vocabulaire est appris sur la partie entraînement (initial + réservoir), qui est
     disponible sans étiquettes ; le jeu de test n'est jamais vu.
@@ -95,7 +134,7 @@ def entrainer(clf, X, y):
     Un mot absent de tous les exemples annotés reçoit un poids nul (pénalité L2). On entraîne donc
     seulement sur les mots présents, puis on remet les autres poids à zéro.
     """
-    if not isinstance(clf, LogisticRegression):
+    if not isinstance(clf, LogisticRegression) or not issparse(X):
         return clf.fit(X, y)
     presents = np.unique(X.indices)
     clf.fit(X[:, presents], y)

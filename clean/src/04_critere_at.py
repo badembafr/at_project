@@ -27,6 +27,9 @@ Représentation des textes (--representation) :
       compare le gain de chaque règle sur le hasard dans les deux représentations.
       Avec TF-IDF, la régression logistique de la boucle pondère les classes : sans cela, un léger
       déséquilibre des exemples annotés suffit à lui faire prédire presque toujours la même classe.
+    - sbert     : vecteurs Sentence-BERT (hypothèse H2), calculés une fois par le script 06. Classes
+      pondérées comme pour tfidf. Naive Bayes devient gaussien, car les vecteurs ont des valeurs
+      négatives.
 
 Comité calibré (--comite calibre) : par défaut, seule la régression logistique du comité n'est pas
 calibrée. Ses probabilités, plus extrêmes, fournissent la plus grande part du score AT (script 05).
@@ -35,7 +38,7 @@ Cette option calibre les trois membres, pour vérifier que l'échec d'AT ne vien
 Reprise : chaque découpage terminé est enregistré dans data/reprise/. Après une interruption,
 relancer la même commande reprend où le calcul s'était arrêté.
 
-Sorties (dans resultats/), avec <s> = <modele>_<budget>, précédé de tfidf_ et/ou calibre_
+Sorties (dans resultats/), avec <s> = <modele>_<budget>, précédé de tfidf_, sbert_ et/ou calibre_
 pour les variantes :
     at_courbes_<s>.csv, at_stats_<s>.csv, at_transfert_direct_<s>.csv, at_diagnostic_<s>.csv,
     figures/at_<jeu>_<s>.(pdf|png) ; et at_comparaison_<s>.csv pour les variantes
@@ -44,6 +47,7 @@ Usage (après le script 01) :
     python src/04_critere_at.py --rep 2 --budget 20                 # essai rapide
     python src/04_critere_at.py                                     # 20 découpages, 300 ajouts
     python src/04_critere_at.py --representation tfidf              # variante TF-IDF
+    python src/04_critere_at.py --representation sbert              # Sentence-BERT, après le script 06
     python src/04_critere_at.py --comite calibre                    # trois membres calibrés
     python src/04_critere_at.py --modele random_forest --budget 50  # protocole d'Onita
 """
@@ -65,7 +69,7 @@ from scipy.stats import wilcoxon  # noqa: E402
 from sklearn.calibration import CalibratedClassifierCV  # noqa: E402
 from sklearn.linear_model import LogisticRegression  # noqa: E402
 from sklearn.metrics import accuracy_score, f1_score  # noqa: E402
-from sklearn.naive_bayes import MultinomialNB  # noqa: E402
+from sklearn.naive_bayes import GaussianNB, MultinomialNB  # noqa: E402
 from sklearn.svm import LinearSVC  # noqa: E402
 
 from commun import (DATA, NOMS_JEUX, NOMS_MODELES, REPRESENTATIONS, RESULTATS,  # noqa: E402
@@ -80,7 +84,7 @@ NOMS_REGLES = {"hasard": "Hasard", "incertitude": "Incertitude",
                "at_meme": "AT, même domaine", "at_autre": "AT, autre domaine"}
 COULEURS = {"hasard": "#f47230", "incertitude": "#257de0", "at_meme": "#1baf7a", "at_autre": "#a83279"}
 STYLES = {"hasard": "--", "incertitude": "-", "at_meme": "-.", "at_autre": (0, (6, 1.5))}
-NOMS_REPRESENTATIONS = {"comptages": "comptages de mots", "tfidf": "TF-IDF"}
+NOMS_REPRESENTATIONS = {"comptages": "comptages de mots", "tfidf": "TF-IDF", "sbert": "Sentence-BERT"}
 GRIS, ENCRE, ENCRE2, GRILLE = "#666666", "#191919", "#666666", "#e7e7e7"
 
 
@@ -124,9 +128,10 @@ def entrainer_comite(source: str, representation: str = "comptages", tout_calibr
     vect = REPRESENTATIONS[representation]()
     X = vect.fit_transform(textes)
     logistique = LogisticRegression(max_iter=2000)
+    bayes = GaussianNB() if representation == "sbert" else MultinomialNB()
     membres = {
         "regression_logistique": CalibratedClassifierCV(logistique, cv=5) if tout_calibrer else logistique,
-        "naive_bayes": CalibratedClassifierCV(MultinomialNB(), cv=5),
+        "naive_bayes": CalibratedClassifierCV(bayes, cv=5),
         "svm": CalibratedClassifierCV(LinearSVC(C=0.1, max_iter=10000, random_state=0), cv=5),
     }
     return vect, {nom: clf.fit(X, y) for nom, clf in membres.items()}
@@ -158,12 +163,12 @@ def un_decoupage(jeu, rep, nom_modele, budget, scores, representation, dossier):
         return fichier
     textes, y = charger(jeu)
     d = decoupage(y, rep)
-    X = sac_de_mots(textes, d, representation).tocsr()
+    X = sac_de_mots(textes, d, representation)
     lignes = []
     for regle in REGLES:
         nom = "score_fixe" if regle in scores else regle
         courbe = boucle_active(X, y, d, nom, nom_modele, budget, rep, scores.get(regle),
-                               equilibre=representation == "tfidf")
+                               equilibre=representation != "comptages")
         lignes += [{"jeu": jeu, "rep": rep, "regle": regle, **p} for p in courbe]
     provisoire = fichier.with_suffix(".tmp")   # renommé à la fin : jamais de fichier à moitié écrit
     pd.DataFrame(lignes).to_csv(provisoire, index=False)
@@ -247,7 +252,7 @@ def statistiques(df):
 
 
 def comparer_variante(reference, variante, nom):
-    """Le gain de chaque règle sur le hasard change-t-il avec la variante `nom` (tfidf, calibre) ?
+    """Le gain de chaque règle sur le hasard change-t-il avec la variante `nom` (tfidf, sbert, calibre) ?
 
     Comparer les gains, et non les accuracy brutes, évite de confondre « TF-IDF aide AT » avec
     « TF-IDF aide toutes les règles ». Test apparié sur les découpages communs, puis Holm.
@@ -326,6 +331,8 @@ if __name__ == "__main__":
     ap.add_argument("--figures-seulement", action="store_true",
                     help="redessiner les figures à partir des CSV déjà calculés")
     a = ap.parse_args()
+    if a.representation == "sbert" and a.modele == "naive_bayes":
+        ap.error("Naive Bayes multinomial n'accepte pas les valeurs négatives des vecteurs Sentence-BERT")
     suffixe = f"{a.modele}_{a.budget}"
     f_reference = RESULTATS / f"at_courbes_{suffixe}.csv"   # comptages, comité standard
     variante = "_".join([a.representation] * (a.representation != "comptages") + ["calibre"] * (a.comite == "calibre"))
