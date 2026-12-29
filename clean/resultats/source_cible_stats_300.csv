@@ -1,0 +1,9 @@
+jeu,metrique,regle,aire_source_cible,aire_cible,gain_moyen,ecart_type_gain,courses_gagnees,p_wilcoxon,p_holm
+imdb,accuracy,hasard,0.7547,0.7319,0.0228,0.0101,20/20,0.0,0.0
+imdb,accuracy,incertitude,0.7516,0.7291,0.0225,0.0134,19/20,0.0,0.0
+imdb,f1,hasard,0.7296,0.7304,-0.0007,0.0124,10/20,0.9563,0.9563
+imdb,f1,incertitude,0.7183,0.7289,-0.0107,0.0184,4/20,0.0107,0.0214
+amazon,accuracy,hasard,0.7943,0.7796,0.0147,0.0101,20/20,0.0,0.0
+amazon,accuracy,incertitude,0.7982,0.7919,0.0063,0.0138,15/20,0.0328,0.0328
+amazon,f1,hasard,0.805,0.7794,0.0256,0.0092,20/20,0.0,0.0
+amazon,f1,incertitude,0.8105,0.7886,0.0219,0.0121,19/20,0.0,0.0

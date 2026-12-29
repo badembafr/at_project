@@ -39,6 +39,7 @@ pip install sentence-transformers
 | `python src/06_calculer_vecteurs.py` | Un vecteur Sentence-BERT par texte (à faire une seule fois) | dépend du processeur |
 | `python src/04_critere_at.py --representation sbert` | Même expérience avec Sentence-BERT, puis comparaison avec les comptages | quelques minutes |
 | `python src/05_analyser_choix_at.py` | Quels textes AT choisit-il, et que devient le classifieur ensuite ? | < 1 min |
+| `python src/07_source_et_cible.py` | Entraîner sur la source (autre domaine) et la cible, comparé à la cible seule (Sentence-BERT) | quelques minutes |
 
 \* sur un portable à 10 cœurs. Option `--figures-seulement` : redessine les figures sans recalculer.
 
@@ -67,6 +68,7 @@ pip install sentence-transformers
 - `at_courbes_…`, `at_stats_…`, `at_transfert_direct_…`, `at_diagnostic_…` (`<modele>_<budget>.csv`) : résultats du script 04 (préfixes `tfidf_`, `sbert_` et `calibre_` pour les variantes) ;
 - `at_comparaison_…` : gain de chaque règle sur le hasard, référence contre variante ;
 - `analyse_at_…` : résultats du script 05 ;
+- `source_cible_…` : résultats du script 07 ;
 - `figures/at_<jeu>_<modele>_<budget>.pdf` / `.png` : les courbes du script 04 ;
 - `figures/courbe_<jeu>_<modele>_<budget>.pdf` / `.png` : les courbes.
 
