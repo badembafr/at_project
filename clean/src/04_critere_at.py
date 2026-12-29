@@ -28,17 +28,23 @@ Représentation des textes (--representation) :
       Avec TF-IDF, la régression logistique de la boucle pondère les classes : sans cela, un léger
       déséquilibre des exemples annotés suffit à lui faire prédire presque toujours la même classe.
 
+Comité calibré (--comite calibre) : par défaut, seule la régression logistique du comité n'est pas
+calibrée. Ses probabilités, plus extrêmes, fournissent la plus grande part du score AT (script 05).
+Cette option calibre les trois membres, pour vérifier que l'échec d'AT ne vient pas de là.
+
 Reprise : chaque découpage terminé est enregistré dans data/reprise/. Après une interruption,
 relancer la même commande reprend où le calcul s'était arrêté.
 
-Sorties (dans resultats/), avec <s> = <modele>_<budget>, ou tfidf_<modele>_<budget> :
+Sorties (dans resultats/), avec <s> = <modele>_<budget>, précédé de tfidf_ et/ou calibre_
+pour les variantes :
     at_courbes_<s>.csv, at_stats_<s>.csv, at_transfert_direct_<s>.csv, at_diagnostic_<s>.csv,
-    figures/at_<jeu>_<s>.(pdf|png) ; et at_comparaison_<s>.csv pour la variante tfidf
+    figures/at_<jeu>_<s>.(pdf|png) ; et at_comparaison_<s>.csv pour les variantes
 
 Usage (après le script 01) :
     python src/04_critere_at.py --rep 2 --budget 20                 # essai rapide
     python src/04_critere_at.py                                     # 20 découpages, 300 ajouts
     python src/04_critere_at.py --representation tfidf              # variante TF-IDF
+    python src/04_critere_at.py --comite calibre                    # trois membres calibrés
     python src/04_critere_at.py --modele random_forest --budget 50  # protocole d'Onita
 """
 
@@ -107,17 +113,19 @@ def preparer_source(jeu: str) -> None:
 
 # ---------- Comité et critère AT ----------
 
-def entrainer_comite(source: str, representation: str = "comptages"):
+def entrainer_comite(source: str, representation: str = "comptages", tout_calibrer: bool = False):
     """Comité figé. Il garde SON vocabulaire (celui de la source), distinct de celui de la boucle.
 
     Naive Bayes et SVM sont calibrés : le SVM ne donne pas de probabilités, et celles de
     Naive Bayes, presque toujours proches de 0 ou 1, domineraient à elles seules le désaccord.
+    La régression logistique ne l'est que si `tout_calibrer` est vrai.
     """
     textes, y = charger(f"{source}_source")
     vect = REPRESENTATIONS[representation]()
     X = vect.fit_transform(textes)
+    logistique = LogisticRegression(max_iter=2000)
     membres = {
-        "regression_logistique": LogisticRegression(max_iter=2000),
+        "regression_logistique": CalibratedClassifierCV(logistique, cv=5) if tout_calibrer else logistique,
         "naive_bayes": CalibratedClassifierCV(MultinomialNB(), cv=5),
         "svm": CalibratedClassifierCV(LinearSVC(C=0.1, max_iter=10000, random_state=0), cv=5),
     }
@@ -238,8 +246,8 @@ def statistiques(df):
     return pd.concat(blocs, ignore_index=True)
 
 
-def comparer_representations(comptages, tfidf):
-    """Le gain de chaque règle sur le hasard change-t-il avec TF-IDF ?
+def comparer_variante(reference, variante, nom):
+    """Le gain de chaque règle sur le hasard change-t-il avec la variante `nom` (tfidf, calibre) ?
 
     Comparer les gains, et non les accuracy brutes, évite de confondre « TF-IDF aide AT » avec
     « TF-IDF aide toutes les règles ». Test apparié sur les découpages communs, puis Holm.
@@ -250,13 +258,13 @@ def comparer_representations(comptages, tfidf):
 
     blocs = []
     for jeu in AUTRE:
-        g_c, g_t = gains(comptages, jeu), gains(tfidf, jeu)
+        g_c, g_t = gains(reference, jeu), gains(variante, jeu)
         communs = g_c.index.intersection(g_t.index)
         lignes = []
         for regle in REGLES[1:]:
             c, t = g_c.loc[communs, regle], g_t.loc[communs, regle]
             lignes.append({"jeu": jeu, "regle": regle, "decoupages": len(communs),
-                           "gain_comptages": c.mean(), "gain_tfidf": t.mean(),
+                           "gain_reference": c.mean(), f"gain_{nom}": t.mean(),
                            "difference": (t - c).mean(),
                            "p_wilcoxon": wilcoxon(t - c).pvalue if (t - c).any() else 1.0})
         bloc = pd.DataFrame(lignes)
@@ -267,7 +275,7 @@ def comparer_representations(comptages, tfidf):
 
 # ---------- Figure ----------
 
-def tracer(df, direct, jeu, nom_modele, representation, suffixe):
+def tracer(df, direct, jeu, nom_modele, precisions, suffixe):
     sous = df[df.jeu == jeu]
     repere = direct[(direct.jeu == jeu) & (direct.comite == "at_autre")]
     fig, axes = plt.subplots(1, 2, figsize=(10, 4.2))
@@ -293,7 +301,7 @@ def tracer(df, direct, jeu, nom_modele, representation, suffixe):
             ax.spines[cote].set_visible(False)
         for cote in ("left", "bottom"):
             ax.spines[cote].set_color("#c2c2c2")
-    fig.suptitle(f"{NOMS_JEUX[jeu]} — {NOMS_MODELES[nom_modele].lower()}, {NOMS_REPRESENTATIONS[representation]}, "
+    fig.suptitle(f"{NOMS_JEUX[jeu]} — {NOMS_MODELES[nom_modele].lower()}, {precisions}, "
                  f"moyenne ± écart-type sur {sous.rep.nunique()} répétitions",
                  fontsize=11, color=ENCRE2, x=0.01, ha="left")
     fig.legend(*axes[0].get_legend_handles_labels(), frameon=False, fontsize=10, ncol=4,
@@ -311,15 +319,19 @@ if __name__ == "__main__":
     ap.add_argument("--budget", type=int, default=300, help="nombre d'exemples ajoutés un par un")
     ap.add_argument("--rep", type=int, default=20, help="nombre de découpages (20, comme Onita)")
     ap.add_argument("--representation", default="comptages", choices=list(REPRESENTATIONS))
+    ap.add_argument("--comite", default="standard", choices=["standard", "calibre"],
+                    help="calibre : calibrer aussi la régression logistique du comité")
     ap.add_argument("--recommencer", action="store_true",
                     help="oublier les découpages enregistrés par un calcul interrompu")
     ap.add_argument("--figures-seulement", action="store_true",
                     help="redessiner les figures à partir des CSV déjà calculés")
     a = ap.parse_args()
     suffixe = f"{a.modele}_{a.budget}"
-    f_comptages = RESULTATS / f"at_courbes_{suffixe}.csv"
-    if a.representation != "comptages":
-        suffixe = f"{a.representation}_{suffixe}"
+    f_reference = RESULTATS / f"at_courbes_{suffixe}.csv"   # comptages, comité standard
+    variante = "_".join([a.representation] * (a.representation != "comptages") + ["calibre"] * (a.comite == "calibre"))
+    if variante:
+        suffixe = f"{variante}_{suffixe}"
+    precisions = NOMS_REPRESENTATIONS[a.representation] + (", comité calibré" if a.comite == "calibre" else "")
 
     if a.figures_seulement:
         df = pd.read_csv(RESULTATS / f"at_courbes_{suffixe}.csv")
@@ -328,7 +340,7 @@ if __name__ == "__main__":
         for jeu in AUTRE:
             preparer_source(jeu)
         print("Entraînement des comités…")
-        comites = {jeu: entrainer_comite(jeu, a.representation) for jeu in AUTRE}
+        comites = {jeu: entrainer_comite(jeu, a.representation, a.comite == "calibre") for jeu in AUTRE}
 
         scores, direct, diag = {}, [], []
         for jeu in AUTRE:
@@ -355,7 +367,7 @@ if __name__ == "__main__":
     stats = statistiques(df)
     stats.round(4).to_csv(RESULTATS / f"at_stats_{suffixe}.csv", index=False)
     for jeu in AUTRE:
-        tracer(df, direct, jeu, a.modele, a.representation, suffixe)
+        tracer(df, direct, jeu, a.modele, precisions, suffixe)
 
     pd.set_option("display.width", 200, "display.max_columns", 20)
     print("\nComparaison des règles (aire sous la courbe, accuracy)")
@@ -373,11 +385,11 @@ if __name__ == "__main__":
     print("\nTextes préférés par AT : longueur médiane en mots")
     print(diag[["jeu", "comite", "mots_median_tous", "mots_median_choisis"]].to_string(index=False))
 
-    if a.representation != "comptages":
-        if f_comptages.exists():
-            comp = comparer_representations(pd.read_csv(f_comptages), df)
+    if variante:
+        if f_reference.exists():
+            comp = comparer_variante(pd.read_csv(f_reference), df, variante)
             comp.round(4).to_csv(RESULTATS / f"at_comparaison_{suffixe}.csv", index=False)
-            print("\nGain sur le hasard : comptages contre TF-IDF (aire sous la courbe, accuracy)")
+            print(f"\nGain sur le hasard : référence (comptages) contre {variante} (aire sous la courbe, accuracy)")
             print(comp.round(4).to_string(index=False))
         else:
-            print(f"\nPas de comparaison avec les comptages : {f_comptages.name} est absent")
+            print(f"\nPas de comparaison avec la référence : {f_reference.name} est absent")

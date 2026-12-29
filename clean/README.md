@@ -27,7 +27,9 @@ pip install -r requirements.txt
 | `python src/03_apprentissage_actif.py` | Courbes hasard contre incertitude (régression logistique, 300 ajouts), aire sous la courbe et test de Wilcoxon | ~3 min |
 | `python src/03_apprentissage_actif.py --modele random_forest --budget 50` | Même chose avec le protocole exact d'Onita (random forest, 50 ajouts) | ~1 min |
 | `python src/04_critere_at.py` | Critère AT avec un comité du même domaine puis d'un autre domaine, comparé au hasard, à l'incertitude et au transfert direct (20 découpages) | ~1 h sur 12 processus avant accélération du code |
-| `python src/04_critere_at.py --representation tfidf` | Variante TF-IDF : même expérience, avec des textes ramenés à la même norme, puis comparaison avec les comptages | plus court (à mesurer) |
+| `python src/04_critere_at.py --representation tfidf` | Variante TF-IDF : même expérience, avec des textes ramenés à la même norme, puis comparaison avec les comptages | ~3 min sur 12 processus |
+| `python src/04_critere_at.py --comite calibre` | Même expérience, avec les trois membres du comité calibrés | quelques minutes |
+| `python src/05_analyser_choix_at.py` | Quels textes AT choisit-il, et que devient le classifieur ensuite ? | < 1 min |
 
 \* sur un portable à 10 cœurs. Option `--figures-seulement` : redessine les figures sans recalculer.
 
@@ -53,8 +55,9 @@ pip install -r requirements.txt
 - `courbes_<modele>_<budget>.csv` : chaque point de chaque courbe ;
 - `references_<modele>_<budget>.csv` : plafond et classe majoritaire par découpage ;
 - `stats_<modele>_<budget>.csv` : aires sous la courbe, gain, test de Wilcoxon ;
-- `at_courbes_…`, `at_stats_…`, `at_transfert_direct_…`, `at_diagnostic_…` (`<modele>_<budget>.csv`) : résultats du script 04 (préfixe `tfidf_` pour la variante) ;
-- `at_comparaison_tfidf_…` : gain de chaque règle sur le hasard, comptages contre TF-IDF ;
+- `at_courbes_…`, `at_stats_…`, `at_transfert_direct_…`, `at_diagnostic_…` (`<modele>_<budget>.csv`) : résultats du script 04 (préfixes `tfidf_` et `calibre_` pour les variantes) ;
+- `at_comparaison_…` : gain de chaque règle sur le hasard, référence contre variante ;
+- `analyse_at_…` : résultats du script 05 ;
 - `figures/at_<jeu>_<modele>_<budget>.pdf` / `.png` : les courbes du script 04 ;
 - `figures/courbe_<jeu>_<modele>_<budget>.pdf` / `.png` : les courbes.
 
